@@ -1,0 +1,24 @@
+name: merge
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  own-file:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          N: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          files=$(gh pr view "$N" -R "$REPO" --json files -q '.files[].path')
+          own="contributors/$(echo "$AUTHOR" | tr '[:upper:]' '[:lower:]').yml"
+          if [ "$(echo "$files" | tr '[:upper:]' '[:lower:]')" = "$own" ]; then
+            gh pr merge "$N" -R "$REPO" --squash
+          else
+            gh pr comment "$N" -R "$REPO" -b "This one needs a review: a pull request merges itself only when it changes just your own file, $own."
+          fi
